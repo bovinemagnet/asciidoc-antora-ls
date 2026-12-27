@@ -15,7 +15,7 @@ Thank you for your interest in contributing to asciidoc-antora-ls! This document
 
 ### Prerequisites
 
-- Go 1.21 or later
+- Go 1.24.11 or later (see [go.mod](go.mod))
 - Make (optional but recommended)
 - Git
 
@@ -142,17 +142,8 @@ Fixes #123
 
 ## Project Structure
 
-```
-.
-├── cmd/
-│   └── asciidoc-antora-ls/    # Main application entry point
-├── pkg/
-│   ├── asciidoc/              # AsciiDoc parsing and features
-│   ├── antora/                # Antora-specific functionality
-│   └── lsp/                   # LSP server implementation
-├── examples/                  # Example files
-└── .github/                   # GitHub workflows and configs
-```
+See the [project structure in the README](README.md#project-structure) for
+links to the CLI, server, parsers and example files.
 
 ## Adding New Features
 

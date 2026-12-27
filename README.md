@@ -14,20 +14,27 @@ This language server provides IDE-like features for AsciiDoc files, with special
   - Block delimiters (example blocks, sidebar blocks, listing blocks)
   - Inline macros (`xref:`, `include::`)
 - **Document Symbols**: Navigate document structure through headings
-- **Go to Definition**: Jump to included files and cross-referenced pages
+- **Go to Definition**: Resolve a page path from an `xref:` on the current line.
 
 ### Antora Features
-- **Antora Attribute Completion**: Component and page-specific attributes
-- **Cross-reference Support**: Navigate between Antora pages
-- **Multi-format Xrefs**: Support for:
-  - Same-module references: `xref:page.adoc[]`
-  - Cross-module references: `xref:module:page.adoc[]`
-  - Cross-component references: `xref:version@component:module:page.adoc[]`
-  - Section references: `xref:page.adoc#section[]`
+
+The server suggests Antora attributes and cross-reference templates. Definition
+lookup is path-based, not a full Antora content catalog:
+
+- `xref:page.adoc[]` points to a file beside the current document.
+- `xref:component::page.adoc[]` points to `../component/pages/page.adoc`
+  relative to the document directory.
+
+These are candidate paths; the server does not check whether the file exists.
+Resolving versioned components, module IDs, section anchors and include
+targets is not implemented.
 
 ## Installation
 
 ### From Source
+
+Use Go 1.24.11 or later (see [go.mod](go.mod)). If you don't have Make,
+run `go build -o bin/asciidoc-antora-ls ./cmd/asciidoc-antora-ls`.
 
 ```bash
 # Clone the repository
@@ -40,14 +47,15 @@ make build
 # Override the version embedded in the binary
 make build VERSION=1.2.3
 
-# Install to $GOPATH/bin
+# Install to GOBIN (normally the bin directory under GOPATH)
 make install
 ```
 
 ### Binary Release
 
-Download the latest archive and `checksums.txt` from the
-[releases page](https://github.com/bovinemagnet/asciidoc-antora-ls/releases).
+If the [releases page](https://github.com/bovinemagnet/asciidoc-antora-ls/releases)
+is empty, build from source above. Otherwise download the archive and
+`checksums.txt` from the same release.
 Choose the archive matching your platform:
 
 | Platform | Archive suffix |
@@ -80,40 +88,33 @@ diagnostics and `--log-level error|info|debug` to control verbosity. The default
 
 ### Editor Integration
 
+Put the directory containing the binary on your `PATH` and check that
+`asciidoc-antora-ls --version` works from the environment used by your editor.
+
 #### VS Code
 
-Create or update `.vscode/settings.json`:
-
-```json
-{
-  "asciidoc.languageServer": {
-    "command": "/path/to/asciidoc-antora-ls",
-    "args": []
-  }
-}
-```
+VS Code needs a [language client extension](https://code.visualstudio.com/api/language-extensions/language-server-extension-guide)
+to launch a language server. This repository does not provide an extension
+or register an `asciidoc.languageServer` setting. If using a configurable LSP
+client, select the `asciidoc` language, the `asciidoc-antora-ls` executable
+and the `--stdio` argument.
 
 #### Neovim
 
-Using `nvim-lspconfig`:
+With Neovim 0.10 or later, put this in
+`after/ftplugin/asciidoc.lua` under your Neovim configuration directory.
+It uses the built-in LSP client; no plugin is needed.
 
 ```lua
-local lspconfig = require('lspconfig')
-local configs = require('lspconfig.configs')
-
-if not configs.asciidoc_antora then
-  configs.asciidoc_antora = {
-    default_config = {
-      cmd = {'/path/to/asciidoc-antora-ls'},
-      filetypes = {'asciidoc'},
-      root_dir = lspconfig.util.root_pattern('antora.yml', '.git'),
-      settings = {},
-    },
-  }
-end
-
-lspconfig.asciidoc_antora.setup{}
+vim.lsp.start({
+  name = 'asciidoc-antora-ls',
+  cmd = { 'asciidoc-antora-ls', '--stdio' },
+  root_dir = vim.fs.root(0, { 'antora.yml', '.git' }) or vim.fn.expand('%:p:h'),
+})
 ```
+
+Open an `.adoc` file, check that `:set filetype?` reports `asciidoc`, then
+run `:lua vim.lsp.buf.document_symbol()` to list the document headings.
 
 #### Emacs
 
@@ -167,25 +168,12 @@ make lint
 
 ## Project Structure
 
-```
-.
-├── cmd/
-│   └── asciidoc-antora-ls/    # Main entry point
-│       └── main.go
-├── pkg/
-│   ├── asciidoc/              # AsciiDoc parsing and features
-│   │   ├── parser.go
-│   │   └── parser_test.go
-│   ├── antora/                # Antora-specific features
-│   │   ├── analyzer.go
-│   │   └── analyzer_test.go
-│   └── lsp/                   # LSP server implementation
-│       ├── server.go
-│       └── server_test.go
-├── Makefile                   # Build automation
-├── go.mod                     # Go module definition
-└── README.md                  # This file
-```
+- [cmd/asciidoc-antora-ls](cmd/asciidoc-antora-ls/) — executable and CLI flags
+- [pkg/asciidoc](pkg/asciidoc/) — AsciiDoc parsing and editing features
+- [pkg/antora](pkg/antora/) — Antora completions and page references
+- [pkg/lsp](pkg/lsp/) — JSON-RPC server and integration tests
+- [pkg/position](pkg/position/) — LSP character position encodings
+- [examples](examples/) — sample documents
 
 ## LSP Capabilities
 

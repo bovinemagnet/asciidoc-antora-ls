@@ -36,12 +36,10 @@ func (p *Parser) SetPositionEncoding(encoding position.Encoding) {
 
 // GetHoverInfo returns hover information for the given position
 func (p *Parser) GetHoverInfo(content string, pos protocol.Position) string {
-	lines := strings.Split(content, "\n")
-	if uint64(pos.Line) >= uint64(len(lines)) {
+	line, ok := MarkupLineAt(content, pos.Line)
+	if !ok {
 		return ""
 	}
-
-	line := lines[int(pos.Line)]
 
 	// Check for heading
 	if matches := p.headingRegex.FindStringSubmatch(line); matches != nil {
@@ -64,12 +62,11 @@ func (p *Parser) GetHoverInfo(content string, pos protocol.Position) string {
 
 // GetCompletions returns completion items for the given position
 func (p *Parser) GetCompletions(content string, pos protocol.Position) []protocol.CompletionItem {
-	lines := strings.Split(content, "\n")
-	if uint64(pos.Line) >= uint64(len(lines)) {
+	line, ok := MarkupLineAt(content, pos.Line)
+	if !ok {
 		return []protocol.CompletionItem{}
 	}
 
-	line := lines[int(pos.Line)]
 	byteOffset := position.ByteOffset(line, pos.Character, p.positionEncoding)
 	prefix := line[:byteOffset]
 
@@ -98,7 +95,12 @@ func (p *Parser) GetDocumentSymbols(content string) []protocol.DocumentSymbol {
 	lines := strings.Split(content, "\n")
 	symbols := []protocol.DocumentSymbol{}
 
-	for i, line := range lines {
+	var state blockState
+	for i, raw := range lines {
+		line, ok := state.markup(raw)
+		if !ok {
+			continue
+		}
 		if matches := p.headingRegex.FindStringSubmatch(line); matches != nil {
 			level := len(matches[1])
 			text := matches[2]

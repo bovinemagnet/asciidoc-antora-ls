@@ -1,0 +1,15 @@
+= Real title
+
+[source,asciidoc]
+-----
+= Example title
+:author: Example
+include::example.adoc[]
+xref:example.adoc[Example]
+----
+== Nested example
+----
+== Still in the listing
+-----
+
+== Real section

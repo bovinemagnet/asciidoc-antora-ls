@@ -16,6 +16,11 @@ This language server provides IDE-like features for AsciiDoc files, with special
 - **Document Symbols**: Navigate document structure through headings
 - **Go to Definition**: Jump to included files and cross-referenced pages
 
+Symbols, hover, completions and cross-references skip single-line comments
+and delimited listing, literal, passthrough and comment blocks. A closing
+delimiter must match the opening character and length. An unclosed block
+stays verbatim until the end of the document.
+
 ### Antora Features
 - **Antora Attribute Completion**: Component and page-specific attributes
 - **Cross-reference Support**: Navigate between Antora pages

@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/bovinemagnet/asciidoc-antora-ls/pkg/asciidoc"
 	"github.com/bovinemagnet/asciidoc-antora-ls/pkg/position"
 	"go.lsp.dev/protocol"
 	"go.lsp.dev/uri"
@@ -35,12 +36,11 @@ func (a *Analyzer) SetPositionEncoding(encoding position.Encoding) {
 
 // GetCompletions returns Antora-specific completion items
 func (a *Analyzer) GetCompletions(content string, pos protocol.Position) []protocol.CompletionItem {
-	lines := strings.Split(content, "\n")
-	if uint64(pos.Line) >= uint64(len(lines)) {
+	line, ok := asciidoc.MarkupLineAt(content, pos.Line)
+	if !ok {
 		return []protocol.CompletionItem{}
 	}
 
-	line := lines[int(pos.Line)]
 	byteOffset := position.ByteOffset(line, pos.Character, a.positionEncoding)
 	prefix := line[:byteOffset]
 
@@ -61,12 +61,10 @@ func (a *Analyzer) GetCompletions(content string, pos protocol.Position) []proto
 
 // GetDefinition returns the definition location for Antora cross-references
 func (a *Analyzer) GetDefinition(content string, pos protocol.Position, docURI uri.URI) []protocol.Location {
-	lines := strings.Split(content, "\n")
-	if uint64(pos.Line) >= uint64(len(lines)) {
+	line, ok := asciidoc.MarkupLineAt(content, pos.Line)
+	if !ok {
 		return nil
 	}
-
-	line := lines[int(pos.Line)]
 
 	// Try to find an xref at the cursor position
 	if matches := a.pageXrefRegex.FindStringSubmatch(line); matches != nil {

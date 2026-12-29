@@ -1,6 +1,8 @@
 package asciidoc
 
 import (
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/bovinemagnet/asciidoc-antora-ls/pkg/position"
@@ -73,6 +75,74 @@ func TestParser_GetDocumentSymbols(t *testing.T) {
 
 	if symbols[0].Name != "Main Title" {
 		t.Errorf("Expected first symbol to be 'Main Title', got '%s'", symbols[0].Name)
+	}
+}
+
+func TestParser_ListingExample(t *testing.T) {
+	data, err := os.ReadFile("testdata/verbatim.adoc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parser := NewParser()
+	content := string(data)
+	symbols := parser.GetDocumentSymbols(content)
+	if len(symbols) != 2 || symbols[0].Name != "Real title" || symbols[1].Name != "Real section" {
+		t.Fatalf("unexpected symbols: %v", symbols)
+	}
+	if got := symbols[1].Range.Start.Line; got != 14 {
+		t.Errorf("section line = %d, want 14", got)
+	}
+	for line := uint32(3); line <= 12; line++ {
+		pos := protocol.Position{Line: line, Character: 20}
+		if info := parser.GetHoverInfo(content, pos); info != "" {
+			t.Errorf("line %d: unexpected hover %q", line, info)
+		}
+		if items := parser.GetCompletions(content, pos); len(items) != 0 {
+			t.Errorf("line %d: got %d completions", line, len(items))
+		}
+	}
+}
+
+func TestParser_BlockContext(t *testing.T) {
+	parser := NewParser()
+	for _, fence := range []string{"----", "....", "++++", "////"} {
+		t.Run(fence, func(t *testing.T) {
+			content := fence + " \r\n= Hidden\r\n" + fence + "\r\n= Visible\r\n"
+			symbols := parser.GetDocumentSymbols(content)
+			if len(symbols) != 1 || symbols[0].Name != "Visible" {
+				t.Fatalf("unexpected symbols: %v", symbols)
+			}
+			if info := parser.GetHoverInfo(content, protocol.Position{Line: 1}); info != "" {
+				t.Errorf("unexpected hover %q", info)
+			}
+		})
+	}
+	for _, fence := range []string{"====", "****", "____", "--", "|==="} {
+		content := strings.Join([]string{fence, "== Inside", fence}, "\n")
+		if symbols := parser.GetDocumentSymbols(content); len(symbols) != 1 {
+			t.Errorf("%q: expected heading inside block, got %v", fence, symbols)
+		}
+	}
+	content := "= Visible\n----\n= Hidden\n....\n= Still hidden"
+	if symbols := parser.GetDocumentSymbols(content); len(symbols) != 1 || symbols[0].Name != "Visible" {
+		t.Errorf("unterminated listing: unexpected symbols %v", symbols)
+	}
+	if info := parser.GetHoverInfo("= Next document", protocol.Position{}); info == "" {
+		t.Error("unterminated listing affected the next document")
+	}
+}
+
+func TestParser_CommentAndLineBoundaries(t *testing.T) {
+	parser := NewParser()
+	content := "// include::sample.adoc[]\n---- with text\n= Visible"
+	if items := parser.GetCompletions(content, protocol.Position{Character: 20}); len(items) != 0 {
+		t.Errorf("got completions inside a comment: %v", items)
+	}
+	if info := parser.GetHoverInfo(content, protocol.Position{Line: 2}); info == "" {
+		t.Error("text after dashes incorrectly opened a listing")
+	}
+	if _, ok := MarkupLineAt(content, 3); ok {
+		t.Error("out-of-range line reported as markup")
 	}
 }
 

@@ -85,6 +85,23 @@ func TestAnalyzer_GetDefinition(t *testing.T) {
 	}
 }
 
+func TestAnalyzer_SkipVerbatimReferences(t *testing.T) {
+	analyzer := NewAnalyzer()
+	const ref = "xref:page.adoc[Example]"
+	content := "----\n" + ref + "\n----\n// " + ref + "\n" + ref
+	for _, line := range []uint32{1, 3, 4} {
+		pos := protocol.Position{Line: line, Character: 9}
+		want := line == 4
+		locations := analyzer.GetDefinition(content, pos, "file:///test/source.adoc")
+		if (len(locations) > 0) != want {
+			t.Errorf("line %d: got %d definitions, want a definition = %t", line, len(locations), want)
+		}
+		if items := analyzer.GetCompletions(content, pos); (len(items) > 0) != want {
+			t.Errorf("line %d: got %d completions, want completions = %t", line, len(items), want)
+		}
+	}
+}
+
 func TestAnalyzer_GetCompletions_PositionEncoding(t *testing.T) {
 	tests := []struct {
 		name      string
